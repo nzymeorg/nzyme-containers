@@ -1,12 +1,18 @@
-# Quadlet unit of a Nzyme tap for Ethernet and WiFi capture. Podman 4.6 or newer, as root: a rootless container
-# has no rights over the network interfaces of the host.
+# Quadlet unit of a Nzyme tap. Podman 4.6 or newer, as root: a rootless container has no rights over the network
+# interfaces of the host.
 #
 #   /etc/containers/systemd/nzyme-tap.container
 #
 #   systemctl daemon-reload
 #   systemctl start nzyme-tap
 #
-# /etc/nzyme/nzyme-tap.conf belongs to user 10002, which the tap runs as, and has mode 600.
+# Replace [VERSION] with the Nzyme release that the node runs.
+#
+# /etc/nzyme/nzyme-tap.env holds the connection to the node. It belongs to root and has mode 600:
+#
+#   NZYME_TAP_LEADER_URI=https://nzyme.example.org:22900/
+#   NZYME_TAP_LEADER_SECRET=<the secret of the tap, from its page in the Nzyme web interface>
+#   NZYME_TAP_ACCEPT_INSECURE_CERTS=false
 
 [Unit]
 Description=Nzyme tap
@@ -14,15 +20,19 @@ Wants=network-online.target
 After=network-online.target
 
 [Container]
-Image=ghcr.io/nzymeorg/nzyme-tap:2.0.0-alpha.22
+Image=ghcr.io/nzymeorg/nzyme-tap:[VERSION]
 ContainerName=nzyme-tap
 Network=host
 DropCapability=ALL
 AddCapability=NET_RAW NET_ADMIN
 NoNewPrivileges=true
 ReadOnly=true
-Volume=/etc/nzyme/nzyme-tap.conf:/etc/nzyme/nzyme-tap.conf:ro,Z
+EnvironmentFile=/etc/nzyme/nzyme-tap.env
 Volume=nzyme-tap:/var/lib/nzyme-tap
+
+# The interfaces of the tap are configured in a file. Take /etc/nzyme/nzyme-tap.conf out of the image, add the
+# sections of the interfaces, and give the file to user 10002, which the tap runs as, with mode 600. See the README.
+#Volume=/etc/nzyme/nzyme-tap.conf:/etc/nzyme/nzyme-tap.conf:ro,Z
 
 # USB hardware of the host (Nzyme Sona, Nzyme Limina, Android devices in debugging mode). The host needs the udev
 # rules of the image first. See the README.

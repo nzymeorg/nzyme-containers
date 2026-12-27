@@ -73,12 +73,17 @@ RUN groupadd --system --gid 10002 nzyme-tap \
 # these two, and only if the container was started with them. Copied and marked in one step: marking a file of an
 # earlier layer would store the binary twice.
 RUN --mount=type=bind,from=nzyme,source=/out,target=/out \
+    --mount=type=bind,source=tap/default-config.sh,target=/default-config.sh \
     install -m 755 /out/nzyme-tap /usr/bin/nzyme-tap \
     && setcap cap_net_raw,cap_net_admin+ep /usr/bin/nzyme-tap \
     # The image has no /var/log/nzyme-tap. The panic log goes next to the journal, on the volume.
     && sed 's#/var/log/nzyme-tap/panic.log#/var/lib/nzyme-tap/panic.log#' /out/nzyme-tap.conf.example \
         > /etc/nzyme/nzyme-tap.conf.example \
     && grep -q /var/lib/nzyme-tap/panic.log /etc/nzyme/nzyme-tap.conf.example \
+    # The configuration the tap starts with when none is mounted. Not writable for the tap, not readable for others.
+    && sh /default-config.sh /etc/nzyme/nzyme-tap.conf.example /etc/nzyme/nzyme-tap.conf \
+    && chown root:nzyme-tap /etc/nzyme/nzyme-tap.conf \
+    && chmod 640 /etc/nzyme/nzyme-tap.conf \
     # The udev rules of the package, for the group of the container user instead of the group of the package.
     && sed 's#GROUP="nzyme-tap"#GROUP="10002"#' /out/60-nzyme-tap.rules \
         > /usr/share/nzyme-tap/60-nzyme-tap-container.rules \
@@ -90,6 +95,10 @@ COPY --chmod=644 tap/host/nzyme-tap-container.apparmor /usr/share/nzyme-tap/nzym
 # Nothing else in the image hands out privileges: no program keeps a setuid or setgid bit. The examples also set
 # no-new-privileges, which the capabilities of the tap binary get through because the container starts with them.
 RUN find / -xdev -type f -perm /6000 -exec chmod a-s {} +
+
+# The default configuration reads this one and NZYME_TAP_LEADER_URI and NZYME_TAP_LEADER_SECRET, which have no
+# default, from the environment.
+ENV NZYME_TAP_ACCEPT_INSECURE_CERTS=false
 
 USER 10002:10002
 VOLUME /var/lib/nzyme-tap

@@ -49,4 +49,11 @@ jobs:
 
       - name: Run the tap
         if: matrix.image == 'tap'
-        run: ${{ matrix.engine }} run --rm --cap-drop ALL --cap-add NET_RAW --cap-add NET_ADMIN localhost/nzyme-tap:test --help
+        run: |
+          ${{ matrix.engine }} run --rm --cap-drop ALL --cap-add NET_RAW --cap-add NET_ADMIN localhost/nzyme-tap:test --help
+
+          # The configuration of the image has to load with nothing but the connection to the node set.
+          ${{ matrix.engine }} run --rm --cap-drop ALL --cap-add NET_RAW --cap-add NET_ADMIN \
+              -e NZYME_TAP_LEADER_URI=https://nzyme.example.org:22900/ \
+              -e NZYME_TAP_LEADER_SECRET=0000000000000000000000000000000000000000000000000000000000000000 \
+              localhost/nzyme-tap:test --configuration-file /etc/nzyme/nzyme-tap.conf --print-configuration

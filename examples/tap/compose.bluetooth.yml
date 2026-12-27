@@ -7,7 +7,7 @@
 #
 # A host with AppArmor (Debian, Ubuntu) also needs the profile that this file selects. The image comes with it:
 #
-#   docker run --rm --entrypoint cat ghcr.io/nzymeorg/nzyme-tap:2.0.0-alpha.22 \
+#   docker run --rm --entrypoint cat ghcr.io/nzymeorg/nzyme-tap:[VERSION] \
 #       /usr/share/nzyme-tap/nzyme-tap-container.apparmor | sudo tee /etc/apparmor.d/nzyme-tap-container
 #   sudo apparmor_parser -r /etc/apparmor.d/nzyme-tap-container
 #

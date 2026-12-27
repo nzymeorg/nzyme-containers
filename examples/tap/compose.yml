@@ -1,17 +1,22 @@
-# A Nzyme tap for Ethernet and WiFi capture. It needs a container engine that runs as root. The tap itself runs as
-# user 10002.
+# A Nzyme tap. It needs a container engine that runs as root. The tap itself runs as user 10002.
 #
-#   docker run --rm --entrypoint cat ghcr.io/nzymeorg/nzyme-tap:2.0.0-alpha.22 \
-#       /etc/nzyme/nzyme-tap.conf.example > nzyme-tap.conf
+#   cp .env.example .env && chmod 600 .env    (and fill it in)
+#   docker compose up -d
+#
+# That tap connects to the node and captures nothing yet. Its interfaces are configured in a file. Take the
+# configuration of the image, add the sections of the interfaces, and remove the comment sign from the line that
+# mounts the file below:
+#
+#   docker run --rm --entrypoint cat ghcr.io/nzymeorg/nzyme-tap:[VERSION] \
+#       /etc/nzyme/nzyme-tap.conf > nzyme-tap.conf
 #   (edit nzyme-tap.conf)
 #   sudo chown 10002:10002 nzyme-tap.conf && sudo chmod 600 nzyme-tap.conf
-#   NZYME_VERSION=2.0.0-alpha.22 docker compose up -d
 
 name: nzyme-tap
 
 services:
   nzyme-tap:
-    image: ghcr.io/nzymeorg/nzyme-tap:${NZYME_VERSION:?Set NZYME_VERSION}
+    image: ghcr.io/nzymeorg/nzyme-tap:${NZYME_VERSION:?Set NZYME_VERSION in .env}
     restart: unless-stopped
     # The interfaces to capture from belong to the host.
     network_mode: host
@@ -24,8 +29,12 @@ services:
     security_opt:
       - no-new-privileges:true
     read_only: true
+    environment:
+      NZYME_TAP_LEADER_URI: ${NZYME_TAP_LEADER_URI:?Set NZYME_TAP_LEADER_URI in .env}
+      NZYME_TAP_LEADER_SECRET: ${NZYME_TAP_LEADER_SECRET:?Set NZYME_TAP_LEADER_SECRET in .env}
+      NZYME_TAP_ACCEPT_INSECURE_CERTS: ${NZYME_TAP_ACCEPT_INSECURE_CERTS:-false}
     volumes:
-      - ./nzyme-tap.conf:/etc/nzyme/nzyme-tap.conf:ro
+      #- ./nzyme-tap.conf:/etc/nzyme/nzyme-tap.conf:ro
       - nzyme-tap:/var/lib/nzyme-tap
     stop_grace_period: 1m
 

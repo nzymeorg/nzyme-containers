@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: Version of the Nzyme release, for example 2.0.0-alpha.22
+        description: Version of the Nzyme release, for example 2.0.0-alpha.21
         required: true
       latest:
         description: Also tag as latest

@@ -6,11 +6,13 @@
 #   systemctl [--user] daemon-reload
 #   systemctl [--user] start nzyme-node
 #
+# Replace [VERSION] with a Nzyme release. The node and all taps run the same version.
+#
 # nzyme-node.env holds NZYME_DATABASE_PATH and NZYME_HTTP_EXTERNAL_URI, one per line, and is only readable by its
 # owner. Migrate the database before the first start and after every upgrade:
 #
 #   podman run --rm --env-file /etc/nzyme/nzyme-node.env -v nzyme-node:/var/lib/nzyme \
-#       ghcr.io/nzymeorg/nzyme-node:2.0.0-alpha.22 --migrate-database
+#       ghcr.io/nzymeorg/nzyme-node:[VERSION] --migrate-database
 
 [Unit]
 Description=Nzyme node
@@ -18,7 +20,7 @@ Wants=network-online.target
 After=network-online.target
 
 [Container]
-Image=ghcr.io/nzymeorg/nzyme-node:2.0.0-alpha.22
+Image=ghcr.io/nzymeorg/nzyme-node:[VERSION]
 ContainerName=nzyme-node
 EnvironmentFile=/etc/nzyme/nzyme-node.env
 PublishPort=22900:22900

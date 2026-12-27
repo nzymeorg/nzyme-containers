@@ -4,7 +4,7 @@
 # The tap runs as user 10002, so the host has to give these devices to group 10002 first. The image comes with the
 # udev rules for that:
 #
-#   docker run --rm --entrypoint cat ghcr.io/nzymeorg/nzyme-tap:2.0.0-alpha.22 \
+#   docker run --rm --entrypoint cat ghcr.io/nzymeorg/nzyme-tap:[VERSION] \
 #       /usr/share/nzyme-tap/60-nzyme-tap-container.rules | sudo tee /etc/udev/rules.d/60-nzyme-tap-container.rules
 #   sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=usb --subsystem-match=tty
 #
