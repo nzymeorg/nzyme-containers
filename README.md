@@ -1,5 +1,8 @@
 # Nzyme Container Images
 
+[![Release](https://github.com/nzymeorg/nzyme-containers/actions/workflows/release.yml/badge.svg)](https://github.com/nzymeorg/nzyme-containers/actions/workflows/release.yml)
+[![Build](https://github.com/nzymeorg/nzyme-containers/actions/workflows/build.yml/badge.svg)](https://github.com/nzymeorg/nzyme-containers/actions/workflows/build.yml)
+
 Container images of [Nzyme](https://www.nzyme.org/): `nzyme-node` and `nzyme-tap`. 
 
 | Image                          | Architectures  | Runs as                                   |
