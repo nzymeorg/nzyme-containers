@@ -1,0 +1,60 @@
+# A Nzyme node together with its PostgreSQL database, each in a container of its own.
+#
+#   cp .env.example .env    (and fill it in)
+#   docker compose up -d
+
+name: nzyme
+
+services:
+  postgres:
+    image: docker.io/library/postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: nzyme
+      POSTGRES_USER: nzyme
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+    volumes:
+      - postgres:/var/lib/postgresql
+    # PostgreSQL uses /dev/shm for parallel queries. The default of 64 MB is too small for them.
+    shm_size: 1gb
+    healthcheck:
+      test: ["CMD", "pg_isready", "--username", "nzyme", "--dbname", "nzyme"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  nzyme-node:
+    image: ghcr.io/nzymeorg/nzyme-node:${NZYME_VERSION:?Set NZYME_VERSION in .env}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      NZYME_DATABASE_PATH: postgresql://postgres:5432/nzyme?user=nzyme&password=${POSTGRES_PASSWORD}
+      NZYME_HTTP_EXTERNAL_URI: ${NZYME_HTTP_EXTERNAL_URI:?Set NZYME_HTTP_EXTERNAL_URI in .env}
+      NZYME_MIGRATE_ON_START: "true"
+    ports:
+      - "22900:22900"
+    volumes:
+      - nzyme-node:/var/lib/nzyme
+    # Without a memory limit the node runs with a heap of 1 GB. With one, it uses 70% of the limit as heap.
+    #mem_limit: 4g
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    # The JVM unpacks native libraries to /tmp and loads them from there.
+    tmpfs:
+      - /tmp:exec
+    healthcheck:
+      test: ["CMD", "nzyme-healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 2m
+    stop_grace_period: 1m
+
+volumes:
+  postgres:
+  nzyme-node:

@@ -1,0 +1,52 @@
+name: Build
+
+on:
+  push:
+  schedule:
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: Branch or tag of Nzyme to build
+        default: master
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        image: [node, tap]
+        engine: [docker, podman]
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: ./build.sh ${{ matrix.image }} --engine ${{ matrix.engine }} --ref "${{ inputs.ref || 'master' }}" --registry localhost --tag test
+
+      - name: Start the node with PostgreSQL
+        if: matrix.image == 'node'
+        run: |
+          ${{ matrix.engine }} network create nzyme
+          ${{ matrix.engine }} run -d --name postgres --network nzyme \
+              -e POSTGRES_DB=nzyme -e POSTGRES_USER=nzyme -e POSTGRES_PASSWORD=test docker.io/library/postgres:18
+          ${{ matrix.engine }} run -d --name nzyme-node --network nzyme -p 22900:22900 \
+              -e 'NZYME_DATABASE_PATH=postgresql://postgres:5432/nzyme?user=nzyme&password=test' \
+              -e NZYME_HTTP_EXTERNAL_URI=https://127.0.0.1:22900/ \
+              -e NZYME_MIGRATE_ON_START=true \
+              localhost/nzyme-node:test
+
+          for i in $(seq 1 60); do
+            if curl --fail --silent --insecure https://127.0.0.1:22900/api/ping > /dev/null; then
+              exit 0
+            fi
+            sleep 5
+          done
+
+          ${{ matrix.engine }} logs nzyme-node
+          exit 1
+
+      - name: Run the tap
+        if: matrix.image == 'tap'
+        run: ${{ matrix.engine }} run --rm --cap-drop ALL --cap-add NET_RAW --cap-add NET_ADMIN localhost/nzyme-tap:test --help

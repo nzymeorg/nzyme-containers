@@ -1,0 +1,23 @@
+# Adds access to USB hardware of the host: Nzyme Sona, Nzyme Limina and Android devices in debugging mode.
+# Standard USB WiFi adapters do not need this. They are network interfaces of the host.
+#
+# The tap runs as user 10002, so the host has to give these devices to group 10002 first. The image comes with the
+# udev rules for that:
+#
+#   docker run --rm --entrypoint cat ghcr.io/nzymeorg/nzyme-tap:2.0.0-alpha.22 \
+#       /usr/share/nzyme-tap/60-nzyme-tap-container.rules | sudo tee /etc/udev/rules.d/60-nzyme-tap-container.rules
+#   sudo udevadm control --reload-rules && sudo udevadm trigger --subsystem-match=usb --subsystem-match=tty
+#
+#   docker compose -f compose.yml -f compose.usb.yml up -d
+#
+# The device files of the host are mounted as a whole because USB devices get new ones when they are plugged in
+# again or reset. Two things decide what the tap can open of them: the rules below, which allow USB devices
+# (major 189) and USB serial ports of the ttyACM kind (major 166), and the file permissions of the host.
+
+services:
+  nzyme-tap:
+    volumes:
+      - /dev:/dev
+    device_cgroup_rules:
+      - "c 189:* rw"
+      - "c 166:* rw"

@@ -1,0 +1,25 @@
+# Adds Bluetooth. A tap reads Bluetooth through BlueZ of the host, over the D-Bus system bus of the host.
+#
+# The host needs a user with the ID of the tap user. Its bus closes connections of users it does not know:
+#
+#   sudo useradd --uid 10002 --user-group --no-create-home --home-dir /nonexistent \
+#       --shell /usr/sbin/nologin nzyme-tap-container
+#
+# A host with AppArmor (Debian, Ubuntu) also needs the profile that this file selects. The image comes with it:
+#
+#   docker run --rm --entrypoint cat ghcr.io/nzymeorg/nzyme-tap:2.0.0-alpha.22 \
+#       /usr/share/nzyme-tap/nzyme-tap-container.apparmor | sudo tee /etc/apparmor.d/nzyme-tap-container
+#   sudo apparmor_parser -r /etc/apparmor.d/nzyme-tap-container
+#
+#   docker compose -f compose.yml -f compose.bluetooth.yml up -d
+
+services:
+  nzyme-tap:
+    volumes:
+      - /run/dbus:/run/dbus:ro
+    security_opt:
+      # Docker ignores this on a host without AppArmor. Podman refuses to start the container there: remove it.
+      - apparmor=nzyme-tap-container
+      # A host with SELinux (Fedora, RHEL) does not let a container open the bus. Bluetooth works there only with
+      # the SELinux separation of this container turned off:
+      #- label=disable

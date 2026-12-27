@@ -1,0 +1,46 @@
+# Quadlet unit of a Nzyme tap for Ethernet and WiFi capture. Podman 4.6 or newer, as root: a rootless container
+# has no rights over the network interfaces of the host.
+#
+#   /etc/containers/systemd/nzyme-tap.container
+#
+#   systemctl daemon-reload
+#   systemctl start nzyme-tap
+#
+# /etc/nzyme/nzyme-tap.conf belongs to user 10002, which the tap runs as, and has mode 600.
+
+[Unit]
+Description=Nzyme tap
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=ghcr.io/nzymeorg/nzyme-tap:2.0.0-alpha.22
+ContainerName=nzyme-tap
+Network=host
+DropCapability=ALL
+AddCapability=NET_RAW NET_ADMIN
+NoNewPrivileges=true
+ReadOnly=true
+Volume=/etc/nzyme/nzyme-tap.conf:/etc/nzyme/nzyme-tap.conf:ro,Z
+Volume=nzyme-tap:/var/lib/nzyme-tap
+
+# USB hardware of the host (Nzyme Sona, Nzyme Limina, Android devices in debugging mode). The host needs the udev
+# rules of the image first. See the README.
+#Volume=/dev:/dev
+#PodmanArgs=--device-cgroup-rule="c 189:* rw" --device-cgroup-rule="c 166:* rw"
+#SecurityLabelDisable=true
+
+# Bluetooth, through BlueZ of the host. The host needs a user with ID 10002 first. See the README.
+#Volume=/run/dbus:/run/dbus:ro
+# On a host with AppArmor, after loading the profile of the image:
+#PodmanArgs=--security-opt apparmor=nzyme-tap-container
+# On a host with SELinux:
+#SecurityLabelDisable=true
+
+[Service]
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=70
+
+[Install]
+WantedBy=multi-user.target

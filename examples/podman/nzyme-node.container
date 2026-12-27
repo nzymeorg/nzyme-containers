@@ -1,0 +1,42 @@
+# Quadlet unit of a Nzyme node. Podman 4.6 or newer.
+#
+# As root:       /etc/containers/systemd/nzyme-node.container
+# As a user:     ~/.config/containers/systemd/nzyme-node.container
+#
+#   systemctl [--user] daemon-reload
+#   systemctl [--user] start nzyme-node
+#
+# nzyme-node.env holds NZYME_DATABASE_PATH and NZYME_HTTP_EXTERNAL_URI, one per line, and is only readable by its
+# owner. Migrate the database before the first start and after every upgrade:
+#
+#   podman run --rm --env-file /etc/nzyme/nzyme-node.env -v nzyme-node:/var/lib/nzyme \
+#       ghcr.io/nzymeorg/nzyme-node:2.0.0-alpha.22 --migrate-database
+
+[Unit]
+Description=Nzyme node
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=ghcr.io/nzymeorg/nzyme-node:2.0.0-alpha.22
+ContainerName=nzyme-node
+EnvironmentFile=/etc/nzyme/nzyme-node.env
+PublishPort=22900:22900
+Volume=nzyme-node:/var/lib/nzyme
+DropCapability=ALL
+NoNewPrivileges=true
+HealthCmd=nzyme-healthcheck
+HealthInterval=30s
+HealthTimeout=10s
+HealthRetries=3
+HealthStartPeriod=2m
+# Without a memory limit the node runs with a heap of 1 GB. With one, it uses 70% of the limit as heap.
+#PodmanArgs=--memory=4g
+
+[Service]
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=70
+
+[Install]
+WantedBy=multi-user.target default.target

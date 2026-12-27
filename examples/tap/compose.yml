@@ -1,0 +1,33 @@
+# A Nzyme tap for Ethernet and WiFi capture. It needs a container engine that runs as root. The tap itself runs as
+# user 10002.
+#
+#   docker run --rm --entrypoint cat ghcr.io/nzymeorg/nzyme-tap:2.0.0-alpha.22 \
+#       /etc/nzyme/nzyme-tap.conf.example > nzyme-tap.conf
+#   (edit nzyme-tap.conf)
+#   sudo chown 10002:10002 nzyme-tap.conf && sudo chmod 600 nzyme-tap.conf
+#   NZYME_VERSION=2.0.0-alpha.22 docker compose up -d
+
+name: nzyme-tap
+
+services:
+  nzyme-tap:
+    image: ghcr.io/nzymeorg/nzyme-tap:${NZYME_VERSION:?Set NZYME_VERSION}
+    restart: unless-stopped
+    # The interfaces to capture from belong to the host.
+    network_mode: host
+    cap_drop:
+      - ALL
+    # Without these two the tap does not start ("operation not permitted").
+    cap_add:
+      - NET_RAW
+      - NET_ADMIN
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    volumes:
+      - ./nzyme-tap.conf:/etc/nzyme/nzyme-tap.conf:ro
+      - nzyme-tap:/var/lib/nzyme-tap
+    stop_grace_period: 1m
+
+volumes:
+  nzyme-tap:

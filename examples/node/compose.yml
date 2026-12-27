@@ -1,0 +1,40 @@
+# A Nzyme node that uses a PostgreSQL database that runs somewhere else.
+#
+#   cp .env.example .env && chmod 600 .env    (and fill it in)
+#   docker compose run --rm nzyme-node --migrate-database
+#   docker compose up -d
+
+name: nzyme
+
+services:
+  nzyme-node:
+    image: ghcr.io/nzymeorg/nzyme-node:${NZYME_VERSION:?Set NZYME_VERSION in .env}
+    restart: unless-stopped
+    environment:
+      NZYME_NODE_NAME: ${NZYME_NODE_NAME:-nzyme-node-01}
+      NZYME_DATABASE_PATH: ${NZYME_DATABASE_PATH:?Set NZYME_DATABASE_PATH in .env}
+      NZYME_HTTP_EXTERNAL_URI: ${NZYME_HTTP_EXTERNAL_URI:?Set NZYME_HTTP_EXTERNAL_URI in .env}
+    ports:
+      - "22900:22900"
+    volumes:
+      - nzyme-node:/var/lib/nzyme
+    # Without a memory limit the node runs with a heap of 1 GB. With one, it uses 70% of the limit as heap.
+    #mem_limit: 4g
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    # The JVM unpacks native libraries to /tmp and loads them from there.
+    tmpfs:
+      - /tmp:exec
+    healthcheck:
+      test: ["CMD", "nzyme-healthcheck"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 2m
+    stop_grace_period: 1m
+
+volumes:
+  nzyme-node:
