@@ -21,6 +21,9 @@ and all taps have to run the same version, so always name the version of an imag
 listed on the pages of the [node image](https://github.com/nzymeorg/nzyme-containers/pkgs/container/nzyme-node) and
 the [tap image](https://github.com/nzymeorg/nzyme-containers/pkgs/container/nzyme-tap).
 
+A tag that ends in a commit, like `master-1db4cf521`, is an image that was compiled from that commit of Nzyme, to
+test a change before it is released. It does not come from signed packages.
+
 `[ADDRESS]`, `[PASSWORD]` and `[SECRET]` stand for values of your own in the same way.
 
 ## Deployment

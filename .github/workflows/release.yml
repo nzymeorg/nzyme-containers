@@ -1,18 +1,24 @@
 name: Release
+run-name: Release ${{ inputs.version || inputs.ref }}
 
-# Builds the images of one Nzyme release for amd64 and arm64, each on a runner of that architecture, and publishes
-# them to the GitHub container registry under the version and, if asked for, "latest". Nzyme is not compiled here:
-# the images get the packages of the release from releases.nzyme.org, and the build fails if their signature is not
-# the one of the Nzyme release key.
+# Builds the images for amd64 and arm64, each on a runner of that architecture, and publishes them to the GitHub
+# container registry. It takes a version or a ref:
+#
+# - Version: the images get the packages of that Nzyme release from releases.nzyme.org, and the build fails if
+#   their signature is not the one of the Nzyme release key. Nothing is compiled. The tag is the version and, if
+#   asked for, "latest".
+# - Ref: a branch, tag or commit of Nzyme is compiled. The tag is the ref followed by its commit, like
+#   master-1db4cf521. Such an image never gets the tag of a release and never becomes "latest".
 
 on:
   workflow_dispatch:
     inputs:
       version:
         description: Version of the Nzyme release, for example 2.0.0-alpha.21
-        required: true
+      ref:
+        description: Instead of a version, a branch, tag or commit of Nzyme to compile
       latest:
-        description: Also tag as latest
+        description: Also tag as latest (releases only)
         type: boolean
         default: false
 
@@ -24,7 +30,66 @@ env:
   REGISTRY: ghcr.io/${{ github.repository_owner }}
 
 jobs:
+  prepare:
+    runs-on: ubuntu-24.04
+    outputs:
+      origin: ${{ steps.plan.outputs.origin }}
+      ref: ${{ steps.plan.outputs.ref }}
+      commit: ${{ steps.plan.outputs.commit }}
+      tag: ${{ steps.plan.outputs.tag }}
+
+    steps:
+      - name: Decide what to build
+        id: plan
+        env:
+          VERSION: ${{ inputs.version }}
+          REF: ${{ inputs.ref }}
+          LATEST: ${{ inputs.latest }}
+          NZYME: https://github.com/${{ github.repository_owner }}/nzyme.git
+        run: |
+          fail() {
+            echo "::error::$1"
+            exit 1
+          }
+
+          if [ -n "$VERSION" ] && [ -n "$REF" ]; then
+            fail "Give a version or a ref, not both."
+          fi
+
+          if [ -n "$VERSION" ]; then
+            { echo "origin=release"; echo "ref=$VERSION"; echo "tag=$VERSION"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          if [ -z "$REF" ]; then
+            fail "Give a version or a ref."
+          fi
+
+          if [ "$LATEST" = "true" ]; then
+            fail "Only a release can be tagged as latest."
+          fi
+
+          # Both architectures have to compile the same commit, so the ref is resolved once, here.
+          if printf '%s' "$REF" | grep -Eq '^[0-9a-f]{40}$'; then
+            commit="$REF"
+            tag="$(printf '%s' "$commit" | cut -c 1-9)"
+          else
+            # An annotated tag has a second line, ending in ^{}, with the commit it points to.
+            commit="$(git ls-remote "$NZYME" "refs/heads/$REF" "refs/tags/$REF" "refs/tags/$REF^{}" \
+                | awk 'NR == 1 { first = $1 } $2 ~ /\^\{\}$/ { peeled = $1 } END { print peeled ? peeled : first }')"
+
+            if [ -z "$commit" ]; then
+              fail "Nzyme has no branch or tag [$REF]."
+            fi
+
+            name="$(printf '%s' "$REF" | tr -c 'A-Za-z0-9_.-' '-' | sed 's/^[.-]*//' | cut -c 1-100)"
+            tag="$name-$(printf '%s' "$commit" | cut -c 1-9)"
+          fi
+
+          { echo "origin=source"; echo "ref=$tag"; echo "commit=$commit"; echo "tag=$tag"; } >> "$GITHUB_OUTPUT"
+
   build:
+    needs: prepare
     strategy:
       fail-fast: false
       matrix:
@@ -40,6 +105,16 @@ jobs:
 
     steps:
       - uses: actions/checkout@v4
+
+      # The checkout becomes a build context, .git included, so it must not hold the token of this run.
+      - name: Check out Nzyme
+        if: needs.prepare.outputs.origin == 'source'
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.repository_owner }}/nzyme
+          ref: ${{ needs.prepare.outputs.commit }}
+          path: nzyme-source
+          persist-credentials: false
 
       - uses: docker/setup-buildx-action@v3
 
@@ -57,8 +132,9 @@ jobs:
           file: ${{ matrix.image }}/Dockerfile
           platforms: linux/${{ matrix.arch }}
           build-args: |
-            NZYME_ORIGIN=release
-            NZYME_REF=${{ inputs.version }}
+            NZYME_ORIGIN=${{ needs.prepare.outputs.origin }}
+            NZYME_REF=${{ needs.prepare.outputs.ref }}
+          build-contexts: ${{ needs.prepare.outputs.origin == 'source' && 'source=nzyme-source' || '' }}
           outputs: type=image,name=${{ env.REGISTRY }}/nzyme-${{ matrix.image }},push-by-digest=true,name-canonical=true,push=true
 
       - name: Export digest
@@ -75,7 +151,7 @@ jobs:
           retention-days: 1
 
   publish:
-    needs: build
+    needs: [prepare, build]
     runs-on: ubuntu-24.04
     strategy:
       matrix:
@@ -98,11 +174,15 @@ jobs:
 
       - name: Create the multi-architecture image
         working-directory: ${{ runner.temp }}/digests
+        env:
+          TAG: ${{ needs.prepare.outputs.tag }}
         run: |
           image="${{ env.REGISTRY }}/nzyme-${{ matrix.image }}"
-          tags="--tag $image:${{ inputs.version }}"
+          tags="--tag $image:$TAG"
           if [ "${{ inputs.latest }}" = "true" ]; then
             tags="$tags --tag $image:latest"
           fi
 
           docker buildx imagetools create $tags $(printf "$image@sha256:%s " *)
+
+          echo "Published \`$image:$TAG\`" >> "$GITHUB_STEP_SUMMARY"
